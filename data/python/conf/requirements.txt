@@ -1,0 +1,12 @@
+# Si cambia la versión del contenedor a Python [3.10;3.11] descomente la siguiente línea. 
+# y comente kakfa-python-ng.  
+# Esto sucede ya que en python 3.12 no se puede utilizar esta dependencia.
+# kafka-python==2.0.2
+
+# Si usa Python [3.12]
+kafka-python-ng==2.2.3
+
+Faker==25.1.0
+pymongo==4.7.2
+python-json-logger==2.0.7
+

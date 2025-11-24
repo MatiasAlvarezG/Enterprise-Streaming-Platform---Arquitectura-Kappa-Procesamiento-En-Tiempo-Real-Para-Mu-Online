@@ -1,0 +1,21 @@
+Esta base de datos contiene más de 600 jugadores con estado Online.
+
+De esta forma no deberá esperar a que se creen las cuentas y 
+que se inicie sesión de 500 usuarios para probar el proyecto.   
+
+Se recomienda actualizar las fechas de inicio de sesión y desconexión 
+para aquellas cuentas que no tienen el estado "BAN" y "DELETE" 
+con su fecha de uso.
+
+Para copiar esta base de datos realice la siguiente acción:
+
+# Si esta adentro del contendor
+cp /mu_online/db/bd_creadas/con_jugadores_minimos_online/proyecto_matias_alvarez.db /mu_online/db/proyecto_matias_alvarez.db 
+
+# Si esta fuera del contenedor
+docker exec mu_online_proyecto_proc_tiempo_real_matias_alvarez bash -c "cp /mu_online/db/bd_creadas/con_jugadores_minimos_online/proyecto_matias_alvarez.db /mu_online/db/proyecto_matias_alvarez.db"
+
+
+IMPORTANTE: Haga esta copia cuando no se este ejecutando /mu_online/src/Game.py
+
+

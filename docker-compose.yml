@@ -1,0 +1,256 @@
+
+x-kafka-default-environment: &kafka-default-environment
+  KAFKA_PROCESS_ROLES: broker,controller # Modo KRaft (sin ZooKeeper)
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT # Protocolos de seguridad para cada listener
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093,3@kafka-3:9093 # Lista de controladores para elección de líder
+  KAFKA_LISTENERS: PLAINTEXT://:19092,CONTROLLER://:9093,PLAINTEXT_HOST://:9092 # Endpoints para clientes, controladores y acceso externo
+  KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT # Listener usado para comunicación entre brokers
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER # Listener exclusivo para tráfico de controlador
+  CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw # Identificador único del cluster KRaft
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3 #  Réplicas para el topic __consumer_offsets
+  KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0 # Se elimina delay en rebalanceo de consumidores
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2 # Mínimo replicas in-sync para transacciones
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3 # Réplicas para logs de estado transaccional
+  KAFKA_LOG_DIRS: /tmp/kraft-combined-logs # Directorio para almacenamiento de logs
+  KAFKA_CREATE_TOPICS: game_events_1:3:3  # Topic para el proyecto, sigue el formato: nombre_topic:particiones:réplicas
+  KAFKA_DEFAULT_REPLICATION_FACTOR: 3 # Factor de replicación por defecto para nuevos topics
+  KAFKA_MIN_INSYNC_REPLICAS: 2 # Mínimo replicas in-sync para confirmar writes
+  KAFKA_NUM_PARTITIONS: 3 # Número default de particiones para nuevos topics
+  KAFKA_NUM_IO_THREADS: 8 # Hilos para operaciones de I/O en disco
+  KAFKA_NUM_NETWORK_THREADS: 3 # Hilos para manejo de conexiones de red
+  KAFKA_QUEUED_MAX_REQUESTS: 500 # Máximo requests en cola antes de throttling
+  KAFKA_LOG_RETENTION_HOURS: 168 # Retención de logs: 7 días
+  KAFKA_LOG_SEGMENT_BYTES: 1073741824 # Tamaño máximo segmento de log: 1GB
+  KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000 # Frecuencia de verificación de retención: 5 minutos
+  KAFKA_LOG_CLEANUP_POLICY: delete # Política de limpieza: borrado por tiempo/tamaño
+  KAFKA_AUTO_LEADER_REBALANCE_ENABLE: "true" # Rebalanceo automático de líderes entre brokers
+  KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE: "false" # Previene elección de líderes sin replicas completas
+  KAFKA_CONTROLLED_SHUTDOWN_ENABLE: "true" # Shutdown graceful para migrar particiones
+  KAFKA_CONTROLLED_SHUTDOWN_MAX_RETRIES: 3 # Intentos máximos para shutdown controlado
+
+x-spark-default-environment: &spark-default-environment
+  SPARK_MASTER_HOST: 10.20.30.47
+  SPARK_RPC_AUTHENTICATION_ENABLED: "false"
+  SPARK_RPC_ENCRYPTION_ENABLED: "false"
+  SPARK_LOCAL_STORAGE_ENCRYPTION_ENABLED: "false"
+  SPARK_SSL_ENABLED: "false"
+
+networks:
+  net_proyecto_matias_alvarez_proc_tiempo_real:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.20.30.0/24 
+          gateway: 10.20.30.1
+
+services:
+
+  mu_online_proyecto_proc_tiempo_real_matias_alvarez:
+    build:
+      context: .
+      dockerfile: dockerfiles/mu_online/Dockerfile
+    hostname: mu_online
+    container_name: mu_online_proyecto_proc_tiempo_real_matias_alvarez
+    environment:
+      MU_ONLINE_LOGS_LEVEL: 3 # Determina el nivel de detalle de los logs. 
+      #                         Los valores son: 1 (todo), 2 (intermedio, métodos importantes de un bloque), 3 (solo stdout final de los métodos), 4 (nada).
+      #                         El valor aplicado es general para todos los logs (consumidores, eventos y del sistema).
+      SERVER_MANAGER_CACHE_MAX_OBJECTS: 100000 # Determina cuantos objetos se almacean en caché
+      KAFKA_BOOTSTRAP_SERVER: kafka-1:19092,kafka-2:19092,kafka-3:19092 # Broker de Kafka a conectarse.
+      KAFKA_TOPIC: game_events # Nombre del topic a utilizar.
+      KAFKA_GROUP_ID: mu_online_game_events_group # Grupo de Kafka para la distribución de particiones.
+      KAFKA_AUTO_OFFSET_RESET: latest # Donde empezar a leer, se recomienda dejarlo en latest.
+    volumes:
+      - logs_mu_online:/mu_online/logs
+      - db_mu_online:/mu_online/db/
+    networks:
+      - net_proyecto_matias_alvarez_proc_tiempo_real
+
+
+  kafka_1_proyecto_proc_tiempo_real_matias_alvarez:
+    image: apache/kafka:3.7.2
+    hostname: kafka-1
+    container_name: kafka_1_proyecto_proc_tiempo_real_matias_alvarez
+    ports:
+      - 29092:9092
+    volumes:
+      - kafka1_data:/var/lib/kafka/data
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-1:19092,PLAINTEXT_HOST://localhost:29092
+      <<: *kafka-default-environment
+    networks:
+      - net_proyecto_matias_alvarez_proc_tiempo_real
+
+
+  kafka_2_proyecto_proc_tiempo_real_matias_alvarez:
+    image: apache/kafka:3.7.2
+    hostname: kafka-2
+    container_name: kafka_2_proyecto_proc_tiempo_real_matias_alvarez
+    ports:
+      - 39092:9092
+    volumes:
+      - kafka2_data:/var/lib/kafka/data
+    environment:
+      KAFKA_NODE_ID: 2
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-2:19092,PLAINTEXT_HOST://localhost:39092
+      <<: *kafka-default-environment
+    networks:
+      - net_proyecto_matias_alvarez_proc_tiempo_real
+
+
+  kafka_3_proyecto_proc_tiempo_real_matias_alvarez:
+    image: apache/kafka:3.7.2
+    hostname: kafka-3
+    container_name: kafka_3_proyecto_proc_tiempo_real_matias_alvarez
+    ports:
+      - 49092:9092
+    volumes:
+      - kafka3_data:/var/lib/kafka/data
+    environment:
+      KAFKA_NODE_ID: 3
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-3:19092,PLAINTEXT_HOST://localhost:49092
+      <<: *kafka-default-environment
+    networks:
+      - net_proyecto_matias_alvarez_proc_tiempo_real
+
+
+  spark_master_proyecto_proc_tiempo_real_matias_alvarez:
+    build:
+      context: .
+      dockerfile: dockerfiles/spark/Dockerfile
+    hostname: spark_master
+    container_name: spark_master_proyecto_proc_tiempo_real_matias_alvarez
+    ports:
+      - 8080:8080
+      - 7077:7077
+      - 4040:4040
+    environment:
+      SPARK_MODE: master
+      SPARK_MASTER_PORT: 7077
+      SPARK_MASTER_WEBUI_PORT: 8080
+      <<: *spark-default-environment
+      SPARK_LOCAL_IP: 10.20.30.47    
+      SPARK_DRIVER_HOST: 10.20.30.47 
+      SPARK_PUBLIC_DNS: 10.20.30.47  
+    volumes:
+      - ./data/spark/jobs:/opt/spark/jobs
+      - ./data/spark:/opt/spark/logs
+      - ./data/spark/conf:/opt/spark/conf 
+    networks:
+      net_proyecto_matias_alvarez_proc_tiempo_real:
+        ipv4_address: 10.20.30.47  
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master --host 10.20.30.47 --port 7077 --webui-port 8080
+
+  spark_worker_1_proyecto_proc_tiempo_real_matias_alvarez:
+    build:
+      context: .
+      dockerfile: dockerfiles/spark/Dockerfile
+    hostname: spark_worker_1
+    container_name: spark_worker_1_proyecto_proc_tiempo_real_matias_alvarez
+    depends_on:
+      - spark_master_proyecto_proc_tiempo_real_matias_alvarez
+    environment:
+      SPARK_MODE: worker 
+      SPARK_MASTER: "spark://10.20.30.47:7077"
+      SPARK_WORKER_CORES: 2
+      SPARK_WORKER_MEMORY: 2g
+      SPARK_WORKER_PORT: 8881
+      SPARK_WORKER_WEBUI_PORT: 8081
+      <<: *spark-default-environment
+    volumes:
+      - ./data/spark/jobs:/opt/spark/jobs
+      - ./data/spark/logs:/opt/spark/logs
+    ports:
+      - 8081:8081
+    networks:
+      - net_proyecto_matias_alvarez_proc_tiempo_real
+    command: "/opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://10.20.30.47:7077 --cores 2 --memory 2g --webui-port 8081"
+
+
+  spark_worker_2_proyecto_proc_tiempo_real_matias_alvarez:
+    build:
+      context: .
+      dockerfile: dockerfiles/spark/Dockerfile
+    container_name: spark_worker_2_proyecto_proc_tiempo_real_matias_alvarez
+    hostname: spark_worker_2
+    depends_on:
+      - spark_master_proyecto_proc_tiempo_real_matias_alvarez
+    environment:
+      SPARK_MODE: worker  
+      SPARK_MASTER: "spark://10.20.30.47:7077"
+      SPARK_WORKER_CORES: 1
+      SPARK_WORKER_MEMORY: 1g
+      SPARK_WORKER_PORT: 8882
+      SPARK_WORKER_WEBUI_PORT: 8082
+      <<: *spark-default-environment
+    volumes:
+      - ./data/spark/jobs:/opt/spark/jobs
+      - ./data/spark/logs:/opt/spark/logs
+    ports:
+      - 8082:8082
+    networks:
+      - net_proyecto_matias_alvarez_proc_tiempo_real
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://10.20.30.47:7077 --cores 1 --memory 1g --webui-port 8082
+
+
+  spark_history_server_proyecto_proc_tiempo_real_matias_alvarez:
+    build:
+      context: .
+      dockerfile: dockerfiles/spark/Dockerfile
+    container_name: spark_history_server_proyecto_proc_tiempo_real_matias_alvarez
+    depends_on:
+      - spark_master_proyecto_proc_tiempo_real_matias_alvarez
+    ports:
+      - 18080:18080
+    environment:
+      SPARK_HISTORY_OPTS: -Dspark.history.fs.logDirectory=/opt/spark/logs
+    volumes:
+      - ./data/spark/logs:/opt/spark/logs
+    networks:
+      - net_proyecto_matias_alvarez_proc_tiempo_real
+    command: /opt/spark/bin/spark-class org.apache.spark.deploy.history.HistoryServer
+
+
+  mongodb_proyecto_proc_tiempo_real_matias_alvarez:
+    image: mongo:8.0.9-noble
+    hostname: mongodb-1
+    container_name: mongodb_proyecto_proc_tiempo_real_matias_alvarez
+    restart: always
+    ports:
+      - 27017:27017
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: proyecto_matias_alvarez
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - net_proyecto_matias_alvarez_proc_tiempo_real
+
+
+  mongo_express_proyecto_proc_tiempo_real_matias_alvarez:
+    image: mongo-express:1.0.2-20-alpine3.19
+    hostname: mongo-express
+    container_name: mongo_express_proyecto_proc_tiempo_real_matias_alvarez
+    restart: always
+    ports:
+      - 9000:8081
+    environment:
+      ME_CONFIG_MONGODB_ADMINUSERNAME: root
+      ME_CONFIG_MONGODB_ADMINPASSWORD: proyecto_matias_alvarez
+      ME_CONFIG_MONGODB_URL: mongodb://root:proyecto_matias_alvarez@mongodb-1:27017/
+      ME_CONFIG_BASICAUTH: "false"
+    depends_on:
+      - mongodb_proyecto_proc_tiempo_real_matias_alvarez
+    networks:
+      - net_proyecto_matias_alvarez_proc_tiempo_real
+
+
+volumes:
+  mongodb_data:
+  kafka1_data:
+  kafka2_data:
+  kafka3_data:
+  logs_mu_online:
+  db_mu_online:
+
